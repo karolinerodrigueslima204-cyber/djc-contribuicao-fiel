@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DJC Contribuição Fiel</title>
+<meta name="claude:search" content="Aplicativo privado em preto e dourado para cadastrar membros, registrar contribuições, acompanhar mês a mês e gerar relatórios em PDF e Excel. Funciona como uma ficha digital de contribuições.">
+<style>
+:root{color-scheme:dark;--g:#C6A451;--gl:#E5C477;--gd:#92743B;--t:#fff;--m:#A6A6A6;--c:rgba(34,34,34,.65);box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#2a2214,transparent),#0B0B0B;color:var(--t);font:16px/1.45 system-ui,sans-serif;min-height:100vh}
+h1,h2,h3{font-family:Georgia,serif;font-weight:400;margin:.2em 0 .6em}h1{color:var(--gl)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;overflow-x:auto;background:#151515;border-top:1px solid var(--gd);padding-bottom:env(safe-area-inset-bottom,0);z-index:5}
+nav button{flex:none;background:none;border:0;color:var(--m);padding:14px 12px}nav .on{color:var(--gl)}nav b{display:none}
+main{padding:18px 14px 90px;max-width:1000px}
+@media(min-width:820px){nav{top:0;right:auto;width:220px;flex-direction:column;border:0;border-right:1px solid var(--gd);padding:20px 10px}nav button{text-align:left}nav b{display:block;font:20px Georgia,serif;color:var(--gl);padding:0 12px 20px}main{margin-left:220px;padding:28px}}
+.card{background:var(--c);backdrop-filter:blur(12px);border:1px solid rgba(198,164,81,.3);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 8px 24px #0006}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}.grid .card{margin:0}.card strong{display:block;font:24px Georgia,serif;color:var(--gl)}small,.m{color:var(--m)}
+button,input,select,textarea{font:inherit;border-radius:9px;border:1px solid #444;background:#151515;color:var(--t);padding:10px}
+button{cursor:pointer}.gold{background:linear-gradient(135deg,var(--gl),var(--g));color:#0B0B0B;border:0;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.row>input{flex:1;min-width:160px}
+label{display:block;margin-bottom:10px;color:var(--m);font-size:14px}label>*{display:block;width:100%;margin-top:4px;color:var(--t)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:9px 8px;border-bottom:1px solid #333;text-align:left;white-space:nowrap}th{color:var(--gl);font-weight:400}
+.months{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-bottom:12px}.months div{border:1px solid #333;border-radius:10px;padding:8px;color:var(--m)}.months .has{border-color:var(--g);color:var(--gl);background:#c6a45122}
+.bars{display:flex;align-items:flex-end;gap:4px;height:150px}.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:11px;color:var(--m)}.bars i{background:linear-gradient(var(--gl),var(--gd));border-radius:4px 4px 0 0}
+dialog{background:#151515;color:var(--t);border:1px solid var(--g);border-radius:14px;width:min(440px,94vw);max-height:90vh}dialog::backdrop{background:#000b}
+#msg{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:10px;left:10px;text-align:center;color:var(--gl);pointer-events:none;z-index:9}
+</style></head><body>
+<nav id="nav"></nav><main id="app"><h1>✝ DJC Contribuição Fiel</h1><p class="m">Abrindo seus registros…</p></main><dialog id="dlg"></dialog><div id="msg" role="status"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),M='Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro'.split(' '),F=['Siloelita','Missionário','DCA'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const R=v=>(v/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),D=d=>d?d.split('-').reverse().join('/'):'';
+const hoje=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const sum=a=>a.reduce((s,x)=>s+x.v,0);
+let E='',rx={ext:'',ano:'',mes:''},col,dl,docs={},tab='Início',sel=null,Y=+hoje().slice(0,4),q='',ff='',fs='',h={m:'',mes:'',ano:'',fun:'',ord:'data'},rel={t:'Mensal',mes:+hoje().slice(5,7),m:'',fun:F[0]};
+const exts=()=>docs._cfg?.exts||['Canindezinho','Antônio Bezerra','Pacoti','Cascavel','Palmácia','Mucunã'];
+const membros=()=>todosM().filter(m=>!E||m.ext==E);
+const todosM=()=>Object.entries(docs).filter(([k])=>k!='_cfg').map(([id,d])=>({...d,id})).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
+const todas=(ms=membros())=>ms.flatMap(m=>(m.c||[]).filter(c=>!c.del).map(c=>({...c,nome:m.nome,mid:m.id,fun:m.fun}))).sort((a,b)=>b.data.localeCompare(a.data));
+const msg=t=>{$('#msg').textContent=t;setTimeout(()=>$('#msg').textContent='',5000)};
+async function save(id,data){try{await col.doc(id).set(data);docs[id]=data;msg('Salvo com sucesso.');render();return true}catch(e){msg('Não foi possível salvar. Verifique a conexão e tente de novo.');return false}}
+const opts=(a,v,first)=>(first!=null?`<option value="">${first}</option>`:'')+a.map(x=>{const[k,l]=Array.isArray(x)?x:[x,x];return`<option value="${esc(k)}"${k==v?' selected':''}>${esc(l)}</option>`}).join('');
+const anos=()=>[...new Set([2024,2025,2026,2027,Y,+hoje().slice(0,4)+1,...todas().map(c=>c.ano)])].sort();
+const anoSel=()=>`<select aria-label="Ano" data-f="Y">${opts(anos(),Y)}</select>`;
+const meses=M.map((m,i)=>[i+1,m]);
+const tabela=(a,edit)=>a.length?`<div class="card scroll"><table><tr><th>Membro<th>Data<th>Valor<th>Referência${edit?'<th>':''}</tr>${a.map(c=>`<tr><td>${esc(c.nome)}<td>${D(c.data)}<td>${R(c.v)}<td>${M[c.mes-1]}/${c.ano}${edit?`<td><button data-a="contrib" data-m="${c.mid}" data-id="${c.id}">Corrigir</button>`:''}`).join('')}</table></div>`:'<p class="m">Nenhum registro neste filtro.</p>';
+const bars=(t,v,l)=>`<div class="card"><h3>${t}</h3><div class="bars">${v.map((x,i)=>`<div title="${R(x)}"><i style="height:${x/Math.max(1,...v)*85}%"></i>${l[i]}</div>`).join('')}</div></div>`;
+const card=(l,v)=>`<div class="card"><small>${l}</small><strong>${v}</strong></div>`;
+const reg='<button class="gold" data-a="contrib">+ REGISTRAR CONTRIBUIÇÃO</button>';
+
+const V={
+'Início'(){const a=todas(),ms=membros(),now=hoje(),mes=a.filter(c=>c.ano==+now.slice(0,4)&&c.mes==+now.slice(5,7)),at=ms.filter(m=>m.sit=='Ativo'),com=new Set(mes.map(c=>c.mid));
+const pm=meses.map(([n])=>sum(a.filter(c=>c.ano==Y&&c.mes==n)));let ac=0;const as=[...new Set(a.map(c=>c.ano))].sort();
+return`<h1>✝ DJC Contribuição Fiel</h1><p class="m">Gestão e Acompanhamento das Contribuições — ${esc(E||'Todas as extensões')}</p><div class="row">${reg}${anoSel()}</div><div class="grid">${card('Membros cadastrados',ms.length)+card('Membros ativos',at.length)+card('Recebido neste mês',R(sum(mes)))+card('Recebido neste ano',R(sum(a.filter(c=>c.ano==+now.slice(0,4)))))+card('Contribuíram no mês',com.size)+card('Ativos sem registro no mês',at.filter(m=>!com.has(m.id)).length)}</div>${bars('Arrecadação mensal de '+Y,pm,M.map(m=>m[0]))}${bars('Evolução acumulada em '+Y,pm.map(v=>ac+=v),M.map(m=>m[0]))}${as.length?bars('Comparativo entre anos',as.map(y=>sum(a.filter(c=>c.ano==y))),as):''}<h2>Movimentações recentes</h2>${tabela(a.slice(0,6))}`},
+'Membros'(){if(sel&&docs[sel])return ficha();const a=membros().filter(m=>m.nome.toLowerCase().includes(q.toLowerCase())&&(!ff||m.fun==ff)&&(!fs||m.sit==fs));
+return`<h1>Membros</h1><div class="row"><button class="gold" data-a="membro">+ Cadastrar membro</button></div><div class="row"><input id="q" placeholder="Pesquisar pelo nome" value="${esc(q)}"><select data-f="ff">${opts(F,ff,'Todas as funções')}</select><select data-f="fs">${opts(['Ativo','Inativo'],fs,'Todas as situações')}</select></div>${a.map(m=>`<div class="card row"><div style="flex:1">${esc(m.nome)}<br><small>${m.fun}, ${m.sit.toLowerCase()}, ${esc(m.ext||'sem extensão')}</small></div><button data-a="ver" data-id="${m.id}">Ficha</button><button class="gold" data-a="contrib" data-m="${m.id}">Contribuição</button></div>`).join('')||'<p class="m">Nenhum membro encontrado.</p>'}`},
+'Acompanhamento'(){const a=todas().filter(c=>c.ano==Y);return`<h1>Acompanhamento mensal</h1><div class="row">${anoSel()}${reg}</div><div class="card scroll"><table><tr><th>Membro${M.map(m=>'<th>'+m.slice(0,3)).join('')}<th>Total</tr>${membros().map(m=>{const c=a.filter(x=>x.mid==m.id);return`<tr><td>${esc(m.nome)}${meses.map(([n])=>{const x=c.filter(y=>y.mes==n);return x.length?`<td style="color:var(--gl)" title="Com registro">● ${R(sum(x))}`:'<td class="m" title="Sem registro">—'}).join('')}<td>${R(sum(c))}`}).join('')}</table></div>`},
+'Histórico'(){const a=todas().filter(c=>c.nome.toLowerCase().includes(q.toLowerCase())&&(!h.m||c.mid==h.m)&&(!h.mes||c.mes==h.mes)&&(!h.ano||c.ano==h.ano)&&(!h.fun||c.fun==h.fun));if(h.ord=='valor')a.sort((x,y)=>y.v-x.v);if(h.ord=='antigas')a.reverse();
+return`<h1>Histórico geral</h1><div class="row"><input id="q" placeholder="Pesquisar pelo nome" value="${esc(q)}"><select data-f="h.m">${opts(membros().map(m=>[m.id,m.nome]),h.m,'Todos os membros')}</select><select data-f="h.mes">${opts(meses,h.mes,'Todos os meses')}</select><select data-f="h.ano">${opts(anos(),h.ano,'Todos os anos')}</select><select data-f="h.fun">${opts(F,h.fun,'Todas as funções')}</select><select data-f="h.ord">${opts([['data','Mais recentes'],['antigas','Mais antigas'],['valor','Maior valor']],h.ord)}</select></div><p>Total: ${R(sum(a))} em ${a.length} registro(s)</p>${tabela(a,1)}`},
+'Relatórios'(){const r=relatorio();return`<h1>Relatórios</h1><div class="card"><h3>Excel por extensão</h3><div class="row"><select aria-label="Extensão" data-f="rx.ext">${opts(exts(),rx.ext,'Escolha a extensão')}</select><select aria-label="Ano" data-f="rx.ano">${opts(anos(),rx.ano,'Todos os anos')}</select><select aria-label="Mês" data-f="rx.mes">${opts(meses,rx.mes,'Todos os meses')}</select></div><button class="gold" data-a="xext">Baixar Excel da extensão</button></div><h3>Outros relatórios</h3><div class="row"><select data-f="rel.t">${opts(['Mensal','Anual','Individual','Por função','Geral','Comparativo entre anos'],rel.t)}</select>${['Mensal','Anual','Individual','Por função'].includes(rel.t)?anoSel():''}${rel.t=='Mensal'?`<select data-f="rel.mes">${opts(meses,rel.mes)}</select>`:''}${rel.t=='Individual'?`<select data-f="rel.m">${opts(membros().map(m=>[m.id,m.nome]),rel.m,'Escolha o membro')}</select>`:''}${rel.t=='Por função'?`<select data-f="rel.fun">${opts(F,rel.fun)}</select>`:''}</div><div class="card">${esc(r.periodo)}<br>${r.qtd} membro(s), total ${R(r.total)}</div><div class="row"><button class="gold" data-a="pdf">Baixar PDF</button><button class="gold" data-a="xlsx">Baixar Excel</button></div><div class="card scroll"><table>${[r.head,...r.rows].map(l=>'<tr>'+l.map(x=>'<td>'+esc(x)).join('')).join('')}</table></div>`},
+'Configurações'(){return`<h1>Configurações</h1><div class="card"><h3>Extensões</h3>${exts().map(x=>`<div>${esc(x)}</div>`).join('')}<label>Nova extensão<input id="ext"></label><button class="gold" data-a="ext">Incluir extensão</button></div><div class="card"><h3>Cópia de segurança</h3><p class="m">Baixe uma cópia todo mês e guarde em local seguro. O arquivo contém dados pessoais.</p><div class="row"><button class="gold" data-a="backup">Baixar cópia</button></div><label>Restaurar uma cópia<input type="file" id="rest" accept=".json"></label></div>`}};
+
+function ficha(){const m=docs[sel],a=todas().filter(c=>c.mid==sel),f=a.filter(c=>c.ano==Y),nm=new Set(f.map(c=>c.mes)).size,log=(m.c||[]).flatMap(c=>c.log||[]);
+return`<button data-a="voltar">Voltar</button><h1>${esc(m.nome)}</h1><div class="card">${[['Extensão',m.ext],['Telefone',m.tel],['Endereço',m.end],['CEP',m.cep],['Nascimento',D(m.nasc)],['Estado civil',m.civil],['Função',m.fun],['Situação',m.sit],['Cadastro',D(m.cad)],['Observações',m.obs]].map(([l,v])=>`<div><small>${l}:</small> ${esc(v||'—')}</div>`).join('')}</div><div class="row"><button data-a="membro" data-id="${sel}">Editar cadastro</button><button class="gold" data-a="contrib" data-m="${sel}">+ Contribuição</button>${anoSel()}</div><div class="grid">${card('Total em '+Y,R(sum(f)))+card('Registros',f.length)+card('Média nos meses com registro',R(nm?sum(f)/nm:0))}</div><div class="months">${meses.map(([n,l])=>{const x=f.filter(c=>c.mes==n);return`<div class="${x.length?'has':''}">${l}<br>${x.length?R(sum(x)):'Sem registro'}</div>`}).join('')}</div><h2>Histórico de contribuições</h2>${tabela(f,1)}${log.length?`<div class="card"><h3>Alterações feitas</h3>${log.map(l=>`<div><small>${esc(l)}</small></div>`).join('')}</div>`:''}`}
+
+function relatorio(){const t=rel.t;let a=todas(),p='Todo o período';
+if(t=='Comparativo entre anos'){const ys=[...new Set(a.map(c=>c.ano))].sort();return{periodo:p,qtd:new Set(a.map(c=>c.mid)).size,total:sum(a),head:['Mês',...ys.map(String)],rows:[...meses.map(([n,l])=>[l,...ys.map(y=>R(sum(a.filter(c=>c.ano==y&&c.mes==n))))]),['Total',...ys.map(y=>R(sum(a.filter(c=>c.ano==y))))]]}}
+if(t!='Geral'){a=a.filter(c=>c.ano==Y);p='Ano de '+Y}
+if(t=='Mensal'){a=a.filter(c=>c.mes==rel.mes);p=M[rel.mes-1]+' de '+Y}
+if(t=='Individual'){a=a.filter(c=>c.mid==rel.m);p+=' — '+(docs[rel.m]?.nome||'escolha o membro')}
+if(t=='Por função'){a=a.filter(c=>c.fun==rel.fun);p+=' — '+rel.fun}
+return{periodo:p,qtd:new Set(a.map(c=>c.mid)).size,total:sum(a),head:['Membro','Data','Referência','Valor'],rows:a.map(c=>[c.nome,D(c.data),M[c.mes-1]+'/'+c.ano,R(c.v)])}}
+
+function render(){const foco=document.activeElement?.id=='q';
+$('#nav').innerHTML='<b>✝ DJC</b>'+['Início','Membros','Registrar','Acompanhamento','Histórico','Relatórios','Configurações'].map(t=>`<button class="${t==tab?'on':''}" data-a="${t=='Registrar'?'contrib':'ir'}" data-id="${t}">${t}</button>`).join('');
+$('#app').innerHTML=`<label>Extensão<select data-f="E">${opts(exts(),E,'Todas as extensões')}</select></label>`+V[tab]();if(foco&&$('#q')){$('#q').focus();$('#q').setSelectionRange(q.length,q.length)}}
+
+const campo=(id,l,v,extra='')=>`<label>${l}<input id="${id}" value="${esc(v)}" ${extra}></label>`;
+const lista=(id,l,a,v,first)=>`<label>${l}<select id="${id}">${opts(a,v,first)}</select></label>`;
+function abrir(html,ok){const d=$('#dlg');d.innerHTML=html+'<div class="row"><button class="gold" id="ok">Salvar</button><button id="no">Cancelar</button></div><p id="err" role="alert"></p>';$('#no').onclick=()=>d.close();$('#ok').onclick=async e=>{e.target.disabled=true;const r=await ok();if(r===true)d.close();else{$('#err').textContent=r||'Não foi possível salvar.';e.target.disabled=false}};d.showModal()}
+function mascara(id,f){$('#'+id).oninput=e=>e.target.value=f(e.target.value.replace(/\D/g,''))}
+
+function formMembro(id){const m=docs[id]||{sit:'Ativo',cad:hoje(),c:[]};
+abrir(`<h2>${id?'Editar':'Novo'} membro</h2>${lista('ext','Extensão',exts(),id?m.ext:E,'Escolha')+campo('nome','Nome completo',m.nome)+campo('end','Endereço',m.end)+campo('cep','CEP',m.cep,'inputmode="numeric"')+campo('nasc','Data de nascimento',m.nasc,'type="date"')+lista('civil','Estado civil',['Solteiro(a)','Casado(a)','Divorciado(a)','Viúvo(a)','União estável'],m.civil,'—')+campo('tel','Telefone',m.tel,'inputmode="tel"')+lista('fun','Função',F,m.fun)+campo('cad','Data de cadastro',m.cad,'type="date"')+lista('sit','Situação',['Ativo','Inativo'],m.sit)+campo('obs','Observações',m.obs)}`,async()=>{const n={...docs[id]||{c:[]}};for(const k of['ext','nome','end','cep','nasc','civil','tel','fun','cad','sit','obs'])n[k]=$('#'+k).value.trim();if(!n.nome||!n.ext)return'Informe o nome e a extensão.';const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');if(todosM().some(x=>x.id!=id&&x.ext==n.ext&&norm(x.nome)==norm(n.nome)&&(!x.nasc||!n.nasc||x.nasc==n.nasc)))return'Este membro já está cadastrado.';return save(id||uid(),n)});
+mascara('cep',v=>v.slice(0,8).replace(/(\d{5})(\d)/,'$1-$2'));mascara('tel',v=>v.slice(0,11).replace(/(\d{2})(\d)/,'($1) $2').replace(/(\d{4,5})(\d{4})$/,'$1-$2'))}
+
+function formContrib(mid,cid){if(!membros().length){msg('Cadastre um membro primeiro.');return formMembro()}
+const c=docs[mid]?.c.find(x=>x.id==cid),d=c?.data||hoje();
+abrir(`<h2>${c?'Corrigir lançamento':'Registrar contribuição'}</h2>${lista('mid','Membro',membros().map(m=>[m.id,m.nome+(E?'':' ('+(m.ext||'sem extensão')+')')]),mid,'Escolha')+campo('valor','Valor recebido (R$)',c?(c.v/100).toFixed(2).replace('.',','):'','inputmode="numeric" placeholder="0,00"')+campo('data','Data',d,'type="date"')+lista('mes','Mês de referência',meses,c?.mes||+d.slice(5,7))+campo('ano','Ano de referência',c?.ano||d.slice(0,4),'type="number"')+campo('nota','Observação (opcional)',c?.obs)}${c?'<label><select id="del"><option value="">Manter lançamento</option><option value="1">Excluir este lançamento (sai dos totais)</option></select></label>':''}`,async()=>{const id=c?mid:$('#mid').value,v=Math.round(+$('#valor').value.replace(/\./g,'').replace(',','.')*100),ano=+$('#ano').value;if(!id||!(v>0)||!$('#data').value||!(ano>1999))return'Preencha membro, valor, data e ano.';const n={id:c?.id||uid(),data:$('#data').value,v,mes:+$('#mes').value,ano,obs:$('#nota').value};if(c){n.del=!!$('#del').value;n.log=[...(c.log||[]),`${new Date().toLocaleString('pt-BR')}: ${n.del?'excluído':'corrigido'}; antes ${R(c.v)}, data ${D(c.data)}, ref. ${M[c.mes-1]}/${c.ano}`]}const m=docs[id];return save(id,{...m,c:c?m.c.map(x=>x.id==cid?n:x):[...m.c||[],n]})});
+if(c)$('#mid').disabled=true;mascara('valor',v=>v?(v/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):'')}
+
+async function baixar(filename,data){if(!dl)return msg('Download indisponível nesta visualização.');try{await dl.save({filename,data})}catch(e){msg('Download não concluído.')}}
+function exportar(tipo){const r=relatorio(),top=[['DJC – Discipulado de Jesus Cristo'],['Extensão: '+(E||'Todas')],['Relatório '+rel.t+': '+r.periodo],['Membros: '+r.qtd+'   Total contribuído: '+R(r.total)]];
+if(tipo=='xlsx'){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([...top,[],r.head,...r.rows]),'Relatório');return baixar('relatorio-djc.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))}
+const p=new jspdf.jsPDF({orientation:r.head.length>5?'l':'p'}),w=p.internal.pageSize.getWidth();p.setFillColor(11,11,11);p.rect(0,0,w,42,'F');p.setTextColor(229,196,119);top.forEach((l,i)=>p.text(l[0].replace('–','-').replace('—','-'),14,11+i*8));p.autoTable({startY:48,head:[r.head],body:r.rows.map(l=>l.map(x=>x.replace('—','-'))),headStyles:{fillColor:[21,21,21],textColor:[198,164,81]}});baixar('relatorio-djc.pdf',p.output('blob'))}
+
+document.onclick=e=>{const b=e.target.closest('[data-a]');if(!b||!col)return;const{a,id,m}=b.dataset;
+if(a=='ir'){tab=id;sel=null;q='';render()}
+if(a=='ver'){sel=id;render()}
+if(a=='voltar'){sel=null;render()}
+if(a=='membro')formMembro(id);
+if(a=='contrib')formContrib(m,m?b.dataset.id:undefined);
+if(a=='pdf'||a=='xlsx')exportar(a);
+if(a=='ext'){const n=$('#ext').value.trim();if(!n)msg('Digite o nome da extensão.');else if(exts().some(x=>x.toLowerCase()==n.toLowerCase()))msg('Esta extensão já existe.');else save('_cfg',{exts:[...exts(),n]})}
+if(a=='xext'){if(!rx.ext)return msg('Escolha a extensão.');const ms=todosM().filter(m=>m.ext==rx.ext),l=todas(ms).filter(c=>(!rx.ano||c.ano==rx.ano)&&(!rx.mes||c.mes==rx.mes)),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['DJC – Discipulado de Jesus Cristo'],['Extensão: '+rx.ext],['Período: '+(rx.mes?M[rx.mes-1]:'Todos os meses')+' / '+(rx.ano||'Todos os anos')],['Membros cadastrados',ms.length],['Total contribuído (R$)',sum(l)/100],[],['Membro','Função','Data','Mês','Ano','Valor (R$)','Observação'],...l.map(c=>[c.nome,c.fun,D(c.data),M[c.mes-1],c.ano,c.v/100,c.obs||''])]),'Contribuições');baixar('djc-'+rx.ext.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\W+/g,'-').toLowerCase()+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))}
+if(a=='backup')baixar('backup-djc-'+hoje()+'.json',JSON.stringify(docs))};
+document.oninput=e=>{if(e.target.id=='q'){q=e.target.value;render()}};
+document.onchange=async e=>{const t=e.target,f=t.dataset.f;
+if(f){const[o,k]=f.split('.');if(k)({h,rel,rx})[o][k]=t.value;else if(f=='E'){E=t.value;sel=null;h.m=rel.m=''}else if(f=='Y')Y=+t.value;else if(f=='ff')ff=t.value;else fs=t.value;render()}
+if(t.id=='rest'&&t.files[0]){try{const j=JSON.parse(await t.files[0].text()),es=Object.entries(j).filter(([k,d])=>/^\w+$/.test(k)&&(k=='_cfg'||typeof d.nome=='string'&&Array.isArray(d.c)));abrir(`<h2>Restaurar cópia</h2><p>${es.length} ficha(s) serão gravadas. Fichas com o mesmo cadastro serão substituídas pela versão do arquivo.</p>`,async()=>{for(const[k,d]of es)if(!await save(k,d))return false;return true})}catch(x){msg('Este arquivo não é uma cópia válida.')}}};
+
+(async()=>{const fail=()=>$('#app').innerHTML='<h1>✝ DJC Contribuição Fiel</h1><p>Não foi possível abrir os registros. Entre na sua conta Claude e abra o aplicativo pelo link publicado.</p>';
+try{const c=window.claude;if(!c)return fail();const[db,user,d]=await Promise.all([c.use('db'),c.use('user'),c.use('downloads')]);if(!db||!user)return fail();dl=d;col=db.collection('data/users/'+await user.id()+'/lists/membros');
+col.onSnapshot(s=>{docs=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));render()},fail)}catch(e){fail()}})();
+</script></body></html>
